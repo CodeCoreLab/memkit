@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MemKit — 跨工具记忆内核 · 纯本地 · 零依赖</title>
+<meta name="description" content="MemKit 用一份 Markdown 事实源 + 三条可降级通道，把 WorkBuddy、Claude Code、dsh 之间碎掉的记忆收敛成同一个内核。零第三方依赖，采用才强化。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* ============ Tokens ============ */
+:root{
+  /* cool-cast paper neutrals — technical, light, airy */
+  --paper: oklch(97.6% 0.005 250);
+  --paper-2: oklch(96.2% 0.008 250);
+  --surface: oklch(99.6% 0.003 250);
+  --surface-2: oklch(98.4% 0.006 250);
+
+  --ink: oklch(26% 0.022 265);
+  --ink-soft: oklch(46% 0.02 265);
+  --ink-faint: oklch(62% 0.016 265);
+
+  --line: oklch(90.5% 0.008 250);
+  --line-strong: oklch(85% 0.012 250);
+
+  /* single restrained accent — deep teal, not the generic blue/indigo */
+  --accent: oklch(50% 0.115 178);
+  --accent-strong: oklch(44% 0.11 178);
+  --accent-hover: oklch(38% 0.11 178);
+  --accent-tint: oklch(95% 0.035 178);
+  --accent-tint-2: oklch(97.2% 0.02 178);
+
+  /* warm signal — used only for the "adopted / verified" concept */
+  --amber: oklch(64% 0.135 78);
+  --amber-tint: oklch(96% 0.04 85);
+  --amber-ink: oklch(45% 0.1 75);
+
+  --ok: oklch(58% 0.13 152);
+  --no: oklch(56% 0.16 25);
+
+  --shadow-sm: 0 1px 2px oklch(26% 0.022 265 / .06);
+  --shadow: 0 14px 34px -18px oklch(26% 0.022 265 / .22), 0 2px 6px oklch(26% 0.022 265 / .05);
+  --shadow-lg: 0 30px 60px -28px oklch(26% 0.022 265 / .3);
+
+  --r-sm: 8px; --r: 14px; --r-lg: 22px;
+  --maxw: 1140px;
+  --ff-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --ff-body: "Inter", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ff-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+}
+
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth; -webkit-text-size-adjust:100%;}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--ff-body); font-size:16px; line-height:1.65;
+  font-weight:400; letter-spacing:.002em;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+/* grain overlay for tactile texture */
+body::before{
+  content:""; position:fixed; inset:0; z-index:1; pointer-events:none;
+  opacity:.04; mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+h1,h2,h3,h4{font-family:var(--ff-display); font-weight:600; line-height:1.12; letter-spacing:-.015em; margin:0;}
+p{margin:0;}
+a{color:inherit; text-decoration:none;}
+img,svg{display:block; max-width:100%;}
+ul{margin:0; padding:0; list-style:none;}
+
+.wrap{width:100%; max-width:var(--maxw); margin-inline:auto; padding-inline:24px;}
+.mono{font-family:var(--ff-mono);}
+
+/* eyebrow / section label */
+.eyebrow{
+  font-family:var(--ff-mono); font-size:12.5px; font-weight:500;
+  letter-spacing:.16em; text-transform:uppercase; color:var(--accent-strong);
+  display:inline-flex; align-items:center; gap:9px;
+}
+.eyebrow::before{content:""; width:22px; height:1.5px; background:var(--accent); border-radius:2px; opacity:.7;}
+
+section{position:relative; z-index:2;}
+.pad{padding-block:clamp(64px, 9vw, 116px);}
+.sec-head{max-width:660px; margin-bottom:clamp(36px,5vw,56px);}
+.sec-head h2{font-size:clamp(28px, 3.6vw, 42px); margin-top:16px;}
+.sec-head .lead{margin-top:16px; color:var(--ink-soft); font-size:clamp(16px,1.4vw,18px); line-height:1.7;}
+
+/* ============ Buttons ============ */
+.btn{
+  --bg:var(--accent-strong); --fg:#fff;
+  display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  font-family:var(--ff-body); font-weight:600; font-size:15px; line-height:1;
+  padding:14px 22px; border-radius:12px; border:1px solid transparent;
+  background:var(--bg); color:var(--fg); cursor:pointer; white-space:nowrap;
+  transition:transform .18s cubic-bezier(.2,.7,.2,1), background .18s, box-shadow .18s, border-color .18s;
+  box-shadow:var(--shadow-sm);
+}
+.btn:hover{background:var(--accent-hover); transform:translateY(-2px); box-shadow:var(--shadow);}
+.btn:active{transform:translateY(0);}
+.btn svg{width:17px; height:17px;}
+.btn.ghost{--bg:transparent; --fg:var(--ink); border-color:var(--line-strong); box-shadow:none;}
+.btn.ghost:hover{--bg:var(--surface); border-color:var(--ink-faint); box-shadow:var(--shadow-sm);}
+.btn.sm{padding:10px 16px; font-size:13.5px; border-radius:10px;}
+:focus-visible{outline:2.5px solid var(--accent); outline-offset:3px; border-radius:4px;}
+
+/* ============ Header ============ */
+header.nav{
+  position:sticky; top:0; z-index:50;
+  background:oklch(97.6% 0.005 250 / .72); backdrop-filter:saturate(160%) blur(12px);
+  border-bottom:1px solid transparent; transition:border-color .25s, background .25s, box-shadow .25s;
+}
+header.nav.scrolled{border-color:var(--line); box-shadow:0 1px 0 oklch(26% 0.022 265 / .03);}
+.nav-in{display:flex; align-items:center; gap:24px; height:66px;}
+.brand{display:flex; align-items:center; gap:11px; font-family:var(--ff-mono); font-weight:600; font-size:18px; letter-spacing:-.02em;}
+.brand .mark{width:30px; height:30px; flex:none;}
+.brand .dot{color:var(--accent);}
+.nav-links{display:flex; gap:6px; margin-left:auto;}
+.nav-links a{
+  font-size:14.5px; font-weight:500; color:var(--ink-soft); padding:8px 13px; border-radius:9px;
+  transition:color .18s, background .18s;
+}
+.nav-links a:hover{color:var(--ink); background:var(--surface-2);}
+.nav-cta{margin-left:8px;}
+.nav-toggle{display:none;}
+
+/* ============ Hero ============ */
+.hero{position:relative; padding-top:clamp(48px,7vw,84px); padding-bottom:clamp(56px,8vw,100px); overflow:hidden;}
+.hero-bg{position:absolute; inset:0; z-index:0; pointer-events:none;
+  background-image:radial-gradient(circle at 1px 1px, oklch(50% 0.02 250 / .16) 1px, transparent 0);
+  background-size:26px 26px;
+  -webkit-mask-image:radial-gradient(120% 90% at 70% 0%, #000 30%, transparent 78%);
+  mask-image:radial-gradient(120% 90% at 70% 0%, #000 30%, transparent 78%);
+  opacity:.55;
+}
+.hero-grid{display:grid; grid-template-columns:1.05fr .95fr; gap:clamp(32px,4vw,60px); align-items:center; position:relative; z-index:2;}
+.hero h1{font-size:clamp(34px, 5.1vw, 60px); font-weight:700; letter-spacing:-.03em; line-height:1.06;}
+.hero h1 .hl{color:var(--accent-strong); position:relative; white-space:nowrap;}
+.hero h1 .hl::after{content:""; position:absolute; left:0; right:0; bottom:.06em; height:.14em; background:var(--accent-tint); border-radius:4px; z-index:-1;}
+.hero .sub{margin-top:22px; font-size:clamp(16.5px,1.5vw,19px); color:var(--ink-soft); max-width:560px; line-height:1.7;}
+.hero .sub b{color:var(--ink); font-weight:600;}
+.hero-cta{display:flex; flex-wrap:wrap; gap:14px; margin-top:32px;}
+.hero-chips{display:flex; flex-wrap:wrap; gap:10px; margin-top:30px;}
+.chip{
+  display:inline-flex; align-items:center; gap:7px; font-family:var(--ff-mono); font-size:12.5px; font-weight:500;
+  color:var(--ink-soft); background:var(--surface); border:1px solid var(--line);
+  padding:7px 12px; border-radius:999px; box-shadow:var(--shadow-sm);
+}
+.chip svg{width:14px; height:14px; color:var(--accent);}
+
+/* hero visual — memory card mock */
+.card-mock{
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg);
+  box-shadow:var(--shadow-lg); padding:22px; position:relative;
+}
+.card-mock::before{content:""; position:absolute; inset:0 0 auto 0; height:1px; background:linear-gradient(90deg,transparent,oklch(100% 0 0 / .9),transparent);}
+.cm-top{display:flex; align-items:center; gap:8px; padding-bottom:14px; border-bottom:1px solid var(--line); margin-bottom:14px;}
+.cm-top .tdot{width:11px; height:11px; border-radius:50%; background:var(--line-strong);}
+.cm-top .tdot.a{background:var(--accent);}
+.cm-title{margin-left:8px; font-family:var(--ff-mono); font-size:13px; color:var(--ink-faint);}
+.cm-body{font-family:var(--ff-mono); font-size:12.8px; line-height:1.85; color:var(--ink-soft);}
+.cm-body .k{color:var(--accent-strong);} .cm-body .v{color:var(--ink);} .cm-body .c{color:var(--ink-faint);}
+.cm-body .tag{color:var(--amber-ink);}
+.cm-foot{display:flex; align-items:center; gap:14px; margin-top:16px; padding-top:14px; border-top:1px dashed var(--line-strong);}
+.cm-stat{display:flex; align-items:center; gap:7px; font-family:var(--ff-mono); font-size:12px; color:var(--ink-soft);}
+.cm-stat b{color:var(--ink); font-weight:600;}
+.pill-verified{display:inline-flex; align-items:center; gap:5px; font-family:var(--ff-mono); font-size:11px; font-weight:600; color:var(--ok); background:oklch(58% 0.13 152 / .12); padding:3px 9px; border-radius:999px;}
+.pill-verified svg{width:12px;height:12px;}
+
+/* host -> source diagram under the card */
+.diagram{display:flex; align-items:stretch; gap:14px; margin-top:16px;}
+.diagram .hosts{display:flex; flex-direction:column; gap:8px; flex:none;}
+.host-node{display:flex; align-items:center; gap:8px; font-family:var(--ff-mono); font-size:11.5px; color:var(--ink-soft); background:var(--surface-2); border:1px solid var(--line); border-radius:9px; padding:7px 11px;}
+.host-node .hd{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none;}
+.flow{flex:1; position:relative; min-width:60px;}
+.flow svg{position:absolute; inset:0; width:100%; height:100%;}
+.src-node{flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; width:96px; background:var(--accent-tint-2); border:1px solid var(--accent); border-radius:12px; padding:12px 8px; text-align:center;}
+.src-node svg{width:22px;height:22px;color:var(--accent-strong);}
+.src-node span{font-family:var(--ff-mono); font-size:10.5px; color:var(--accent-strong); font-weight:600; line-height:1.3;}
+
+/* ============ Problem band ============ */
+.problem{background:var(--surface); border-block:1px solid var(--line);}
+.prob-grid{display:grid; grid-template-columns:1fr 1fr; gap:clamp(28px,4vw,56px); align-items:center;}
+.prob-quote{font-family:var(--ff-display); font-size:clamp(22px,2.6vw,30px); font-weight:600; line-height:1.35; letter-spacing:-.015em;}
+.prob-quote .strike{color:var(--ink-faint); text-decoration:line-through; text-decoration-color:var(--no); text-decoration-thickness:2px;}
+.ba{display:grid; gap:14px;}
+.ba-row{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px; padding:16px 18px; border-radius:var(--r); border:1px solid var(--line);}
+.ba-row .from{color:var(--ink-soft);} .ba-row .to{color:var(--ink); font-weight:500;}
+.ba-row .arr{color:var(--accent); flex:none;} .ba-row .arr svg{width:20px;height:20px;}
+.ba-row .from{text-decoration:line-through; text-decoration-color:oklch(56% 0.16 25 / .5);}
+.ba-row.bad{background:oklch(56% 0.16 25 / .04);}
+.ba-row.good{background:var(--accent-tint-2); border-color:var(--accent);}
+
+/* ============ Adopt spotlight ============ */
+.adopt{background:
+  radial-gradient(120% 120% at 100% 0%, var(--accent-tint-2), transparent 55%),
+  var(--paper);}
+.adopt-grid{display:grid; grid-template-columns:1.1fr .9fr; gap:clamp(32px,4vw,64px); align-items:center;}
+.bignum{font-family:var(--ff-display); font-weight:700; font-size:clamp(52px,8vw,92px); line-height:.9; letter-spacing:-.04em; color:var(--accent);}
+.adopt h2{font-size:clamp(28px,3.6vw,42px); margin-top:8px;}
+.adopt p.lead{margin-top:18px; color:var(--ink-soft); font-size:clamp(16px,1.4vw,18px); line-height:1.75;}
+.compare{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow); overflow:hidden;}
+.compare .crow{display:grid; grid-template-columns:1fr 1fr;}
+.compare .crow + .crow{border-top:1px solid var(--line);}
+.compare .cell{padding:16px 18px; font-size:14px;}
+.compare .cell + .cell{border-left:1px solid var(--line);}
+.compare .ch{font-family:var(--ff-mono); font-size:11.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;}
+.compare .ch.us{color:var(--accent-strong); background:var(--accent-tint-2);}
+.compare .ch.them{color:var(--ink-faint); background:var(--surface-2);}
+.compare .cell.us{background:oklch(97.2% 0.02 178 / .5);}
+.compare .cell .lbl{color:var(--ink-faint); font-size:12.5px; display:block; margin-bottom:3px;}
+.compare .cell b{font-weight:600;}
+
+/* interactive demo */
+.demo{margin-top:26px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:20px; box-shadow:var(--shadow-sm);}
+.demo-bar{display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;}
+.demo-bar .dt{font-family:var(--ff-mono); font-size:12.5px; color:var(--ink-soft);}
+.demo-btns{display:flex; gap:8px;}
+.demo-btn{font-family:var(--ff-mono); font-size:12.5px; font-weight:500; padding:8px 13px; border-radius:9px; border:1px solid var(--line-strong); background:var(--surface-2); color:var(--ink-soft); cursor:pointer; transition:all .16s;}
+.demo-btn:hover{border-color:var(--accent); color:var(--accent-strong);}
+.demo-btn.on{background:var(--accent-strong); border-color:var(--accent-strong); color:#fff;}
+.demo-meter{margin-top:18px;}
+.demo-meter .mlabel{display:flex; justify-content:space-between; font-family:var(--ff-mono); font-size:12px; color:var(--ink-soft); margin-bottom:7px;}
+.demo-meter .mlabel b{color:var(--ink);}
+.track{height:10px; border-radius:999px; background:var(--paper-2); border:1px solid var(--line); overflow:hidden;}
+.fill{height:100%; width:20%; border-radius:999px; background:linear-gradient(90deg,var(--accent),var(--accent-strong)); transition:width .6s cubic-bezier(.2,.7,.2,1);}
+.demo-note{margin-top:14px; font-size:13px; color:var(--ink-soft); min-height:20px;}
+.demo-note .em{color:var(--amber-ink); font-weight:600;}
+
+/* ============ Channels ============ */
+.chan-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:18px;}
+.chan{
+  position:relative; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg);
+  padding:26px 24px; box-shadow:var(--shadow-sm); transition:transform .2s, box-shadow .2s, border-color .2s; overflow:hidden;
+}
+.chan:hover{transform:translateY(-4px); box-shadow:var(--shadow); border-color:var(--line-strong);}
+.chan .badge{position:absolute; top:22px; right:22px; font-family:var(--ff-mono); font-size:11px; font-weight:600; padding:4px 10px; border-radius:999px; letter-spacing:.04em;}
+.badge.on{color:var(--ok); background:oklch(58% 0.13 152 / .13);}
+.badge.off{color:var(--no); background:oklch(56% 0.16 25 / .1);}
+.chan .cnum{font-family:var(--ff-mono); font-size:13px; color:var(--accent-strong); font-weight:600;}
+.chan h3{font-size:21px; margin-top:12px; display:flex; align-items:center; gap:10px;}
+.chan h3 svg{width:22px;height:22px;color:var(--accent);}
+.chan p{margin-top:12px; color:var(--ink-soft); font-size:14.5px; line-height:1.65;}
+.chan .meta{margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;}
+.chan .meta span{font-family:var(--ff-mono); font-size:11.5px; color:var(--ink-faint); background:var(--surface-2); border:1px solid var(--line); padding:4px 9px; border-radius:7px;}
+.chan.no{background:var(--paper-2); border-style:dashed;}
+.chan.no h3 svg{color:var(--ink-faint);}
+.chan.no .cnum,.chan.no .badge{opacity:.8;}
+
+/* ============ Capabilities ============ */
+.caps{background:var(--surface); border-block:1px solid var(--line);}
+.cap-list{display:grid; grid-template-columns:1fr 1fr; gap:2px; background:var(--line); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden;}
+.cap-item{background:var(--surface); padding:28px 26px; transition:background .2s;}
+.cap-item:hover{background:var(--surface-2);}
+.cap-item .ci-top{display:flex; align-items:baseline; gap:12px;}
+.cap-item .ci-no{font-family:var(--ff-mono); font-size:12px; color:var(--accent); font-weight:600;}
+.cap-item h4{font-size:18.5px; font-weight:600;}
+.cap-item p{margin-top:10px; color:var(--ink-soft); font-size:14.5px; line-height:1.65;}
+.cap-item code{font-family:var(--ff-mono); font-size:.88em; background:var(--accent-tint-2); color:var(--accent-strong); padding:1.5px 6px; border-radius:5px;}
+
+/* memory types table */
+.mtypes{margin-top:40px; background:var(--paper); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden;}
+.mtypes-head{display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 24px; background:var(--surface); border-bottom:1px solid var(--line); flex-wrap:wrap;}
+.mtypes-head h3{font-size:18px;}
+.mtypes-head .mh-note{font-family:var(--ff-mono); font-size:12px; color:var(--ink-faint);}
+.mtable{width:100%; border-collapse:collapse; font-size:14px;}
+.mtable th,.mtable td{text-align:left; padding:13px 24px; border-bottom:1px solid var(--line);}
+.mtable th{font-family:var(--ff-mono); font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint); background:var(--surface-2);}
+.mtable tr:last-child td{border-bottom:none;}
+.mtable td.type{font-family:var(--ff-mono); font-weight:600; color:var(--accent-strong); white-space:nowrap;}
+.mtable td.half{font-family:var(--ff-mono); color:var(--ink-soft); white-space:nowrap;}
+.mtable td.desc{color:var(--ink-soft);}
+
+/* scoring formula block */
+.formula{margin-top:40px; display:grid; grid-template-columns:1.15fr .85fr; gap:24px; align-items:stretch;}
+.code-block{background:oklch(24% 0.02 265); border-radius:var(--r-lg); padding:24px 26px; box-shadow:var(--shadow); position:relative; overflow:hidden;}
+.code-block .cb-top{display:flex; gap:7px; margin-bottom:16px;}
+.code-block .cb-top i{width:11px;height:11px;border-radius:50%;background:oklch(40% 0.02 265);}
+.code-block pre{margin:0; font-family:var(--ff-mono); font-size:13.5px; line-height:2; color:oklch(88% 0.02 250); overflow-x:auto;}
+.code-block .cm{color:oklch(60% 0.02 250);} .code-block .fn{color:oklch(80% 0.12 178);} .code-block .op{color:oklch(80% 0.1 80);} .code-block .nm{color:oklch(92% 0.03 250);}
+.formula-note{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:24px; display:flex; flex-direction:column; gap:14px;}
+.formula-note h4{font-size:16px;}
+.fn-item{display:flex; gap:11px; font-size:13.5px; color:var(--ink-soft); line-height:1.55;}
+.fn-item .fi{width:20px;height:20px;flex:none;border-radius:6px;background:var(--accent-tint);color:var(--accent-strong);display:grid;place-items:center;font-family:var(--ff-mono);font-size:11px;font-weight:600;margin-top:1px;}
+.fn-item b{color:var(--ink); font-weight:600;}
+
+/* ============ How it works ============ */
+.steps{display:grid; grid-template-columns:repeat(4,1fr); gap:18px; counter-reset:step;}
+.step{position:relative; padding:24px 22px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-sm);}
+.step::before{counter-increment:step; content:"0" counter(step); font-family:var(--ff-mono); font-size:13px; font-weight:600; color:var(--accent); }
+.step h4{font-size:17px; margin-top:10px;}
+.step p{margin-top:9px; font-size:14px; color:var(--ink-soft); line-height:1.6;}
+.step .scmd{margin-top:14px; font-family:var(--ff-mono); font-size:12px; color:var(--accent-strong); background:var(--accent-tint-2); border:1px solid var(--accent); border-radius:8px; padding:8px 11px; overflow-x:auto; white-space:nowrap;}
+.step .connector{position:absolute; top:34px; right:-11px; width:22px; color:var(--line-strong); z-index:3;}
+.step:last-child .connector{display:none;}
+
+/* ============ Compatibility ============ */
+.compat{background:var(--surface); border-block:1px solid var(--line);}
+.hosts{display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; margin-top:8px;}
+.host{display:flex; align-items:center; gap:10px; padding:13px 15px; background:var(--paper); border:1px solid var(--line); border-radius:11px; font-size:14px; font-weight:500; transition:border-color .18s, transform .18s, box-shadow .18s;}
+.host:hover{border-color:var(--accent); transform:translateY(-2px); box-shadow:var(--shadow-sm);}
+.host .hi{width:26px;height:26px;flex:none;border-radius:7px;background:var(--accent-tint);color:var(--accent-strong);display:grid;place-items:center;font-family:var(--ff-mono);font-size:11px;font-weight:700;}
+.host .hs{margin-left:auto; width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none;}
+.layers{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:32px;}
+.layer{padding:20px; border:1px solid var(--line); border-radius:var(--r); background:var(--paper);}
+.layer .lv{display:flex; align-items:center; gap:8px; font-family:var(--ff-mono); font-size:12px; font-weight:600; margin-bottom:10px;}
+.layer .lv .dot{width:9px;height:9px;border-radius:50%;}
+.layer p{font-size:13.5px; color:var(--ink-soft); line-height:1.6;}
+.layer .tag{margin-top:12px; font-family:var(--ff-mono); font-size:11px; padding:3px 8px; border-radius:6px; display:inline-block;}
+.tag.v{color:var(--ok); background:oklch(58% 0.13 152 / .12);}
+.tag.p{color:var(--amber-ink); background:var(--amber-tint);}
+
+/* ============ Engineering trust ============ */
+.trust-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:18px;}
+.trust{padding:26px 22px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-sm); text-align:left;}
+.trust .tnum{font-family:var(--ff-display); font-weight:700; font-size:clamp(34px,4vw,46px); letter-spacing:-.03em; color:var(--ink); line-height:1;}
+.trust .tnum .u{font-size:.5em; color:var(--accent-strong);}
+.trust .tlab{margin-top:12px; font-size:14.5px; font-weight:600;}
+.trust .tdesc{margin-top:6px; font-size:13px; color:var(--ink-soft); line-height:1.55;}
+
+/* ============ Download ============ */
+.download{background:
+  radial-gradient(90% 120% at 50% -10%, var(--accent-tint-2), transparent 60%),
+  var(--surface);
+  border-block:1px solid var(--line);}
+.dl-card{max-width:840px; margin-inline:auto; background:var(--paper); border:1px solid var(--line-strong); border-radius:var(--r-lg); box-shadow:var(--shadow-lg); overflow:hidden;}
+.dl-head{padding:26px 30px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;}
+.dl-head .ver{display:flex; align-items:baseline; gap:12px;}
+.dl-head .ver .v{font-family:var(--ff-display); font-size:26px; font-weight:700; letter-spacing:-.02em;}
+.dl-head .ver .lic{font-family:var(--ff-mono); font-size:12px; color:var(--ink-faint);}
+.dl-head .req{font-family:var(--ff-mono); font-size:12.5px; color:var(--ink-soft);}
+.dl-head .req b{color:var(--accent-strong);}
+.dl-body{padding:26px 30px;}
+.dl-files{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+.dl-file{border:1px solid var(--line); border-radius:var(--r); padding:20px; background:var(--surface); transition:border-color .18s, box-shadow .18s;}
+.dl-file:hover{border-color:var(--accent); box-shadow:var(--shadow-sm);}
+.dl-file .df-top{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+.dl-file .fmt{font-family:var(--ff-mono); font-size:12px; font-weight:600; color:var(--accent-strong); background:var(--accent-tint-2); padding:4px 10px; border-radius:7px;}
+.dl-file .size{font-family:var(--ff-mono); font-size:12px; color:var(--ink-faint);}
+.dl-file .fname{font-family:var(--ff-mono); font-size:14px; font-weight:500; margin-top:14px; word-break:break-all;}
+.dl-file .sha{margin-top:12px;}
+.dl-file .sha .sh-label{font-family:var(--ff-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:5px;}
+.sh-copy{display:flex; align-items:center; gap:8px; background:var(--paper-2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; cursor:pointer; transition:border-color .16s;}
+.sh-copy:hover{border-color:var(--accent);}
+.sh-copy code{font-family:var(--ff-mono); font-size:11.5px; color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;}
+.sh-copy .cp{width:15px;height:15px;color:var(--ink-faint);flex:none;transition:color .16s;}
+.sh-copy:hover .cp{color:var(--accent-strong);}
+.dl-install{margin-top:22px; background:oklch(24% 0.02 265); border-radius:var(--r); padding:18px 20px; position:relative;}
+.dl-install .di-label{font-family:var(--ff-mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:oklch(60% 0.02 250); margin-bottom:10px;}
+.dl-install pre{margin:0; font-family:var(--ff-mono); font-size:13px; line-height:1.9; color:oklch(90% 0.02 250); overflow-x:auto;}
+.dl-install .pr{color:var(--accent);} .dl-install .cm{color:oklch(60% 0.02 250);}
+.copy-all{position:absolute; top:14px; right:14px; display:inline-flex; align-items:center; gap:6px; font-family:var(--ff-mono); font-size:11.5px; color:oklch(80% 0.02 250); background:oklch(34% 0.02 265); border:1px solid oklch(44% 0.02 265); padding:6px 11px; border-radius:8px; cursor:pointer; transition:all .16s;}
+.copy-all:hover{background:oklch(40% 0.02 265); color:#fff;}
+.copy-all svg{width:13px;height:13px;}
+.dl-foot{padding:18px 30px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; background:var(--surface);}
+.dl-foot .note{font-size:13px; color:var(--ink-soft);}
+.dl-foot .note a{color:var(--accent-strong); font-weight:500; border-bottom:1px solid var(--accent);}
+
+/* ============ FAQ ============ */
+.faq-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start;}
+details.faq{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:0; overflow:hidden; transition:border-color .2s, box-shadow .2s;}
+details.faq[open]{border-color:var(--accent); box-shadow:var(--shadow-sm);}
+details.faq summary{list-style:none; cursor:pointer; padding:20px 22px; display:flex; align-items:center; gap:14px; font-family:var(--ff-display); font-weight:600; font-size:16px;}
+details.faq summary::-webkit-details-marker{display:none;}
+details.faq summary .qmark{font-family:var(--ff-mono); font-size:13px; color:var(--accent); font-weight:700; flex:none;}
+details.faq summary .plus{margin-left:auto; width:20px;height:20px;flex:none;position:relative;transition:transform .25s;}
+details.faq summary .plus::before,details.faq summary .plus::after{content:"";position:absolute;background:var(--ink-soft);border-radius:2px;top:50%;left:50%;transform:translate(-50%,-50%);}
+details.faq summary .plus::before{width:14px;height:2px;}
+details.faq summary .plus::after{width:2px;height:14px;transition:transform .25s;}
+details.faq[open] summary .plus{transform:rotate(90deg);}
+details.faq[open] summary .plus::after{transform:translate(-50%,-50%) scaleY(0);}
+details.faq .ans{padding:0 22px 22px 49px; color:var(--ink-soft); font-size:14.5px; line-height:1.7;}
+details.faq .ans code{font-family:var(--ff-mono); font-size:.88em; background:var(--accent-tint-2); color:var(--accent-strong); padding:1.5px 6px; border-radius:5px;}
+
+/* ============ Final CTA ============ */
+.final{background:oklch(24% 0.022 265); color:oklch(92% 0.01 250); position:relative; overflow:hidden;}
+.final::before{content:""; position:absolute; inset:0; opacity:.5;
+  background-image:radial-gradient(circle at 1px 1px, oklch(70% 0.05 178 / .25) 1px, transparent 0); background-size:30px 30px;
+  -webkit-mask-image:radial-gradient(80% 120% at 50% 0%, #000, transparent 75%); mask-image:radial-gradient(80% 120% at 50% 0%, #000, transparent 75%);}
+.final .wrap{position:relative; z-index:2; text-align:center;}
+.final h2{font-size:clamp(28px,4vw,46px); color:#fff; letter-spacing:-.02em;}
+.final p{margin-top:18px; color:oklch(78% 0.02 250); font-size:clamp(16px,1.5vw,19px); max-width:620px; margin-inline:auto;}
+.final .btn{margin-top:32px; --bg:var(--accent); --fg:#04211d;}
+.final .btn:hover{--bg:oklch(58% 0.12 178);}
+.final .fmeta{margin-top:22px; font-family:var(--ff-mono); font-size:12.5px; color:oklch(64% 0.02 250);}
+
+/* ============ Footer ============ */
+footer.foot{background:var(--paper); border-top:1px solid var(--line); padding-block:48px 32px; position:relative; z-index:2;}
+.foot-grid{display:grid; grid-template-columns:1.4fr 1fr 1fr 1fr; gap:32px;}
+.foot .brand{margin-bottom:14px;}
+.foot .fdesc{font-size:13.5px; color:var(--ink-soft); max-width:280px; line-height:1.6;}
+.foot h5{font-family:var(--ff-mono); font-size:11.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faint); margin:0 0 14px; font-weight:600;}
+.foot ul li{margin-bottom:9px;}
+.foot ul a{font-size:14px; color:var(--ink-soft); transition:color .16s;}
+.foot ul a:hover{color:var(--accent-strong);}
+.foot-bottom{margin-top:40px; padding-top:22px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; font-family:var(--ff-mono); font-size:12.5px; color:var(--ink-faint);}
+.foot-bottom .fb-r{display:flex; gap:18px; flex-wrap:wrap;}
+
+/* toast */
+.toast{position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px); z-index:100;
+  background:oklch(24% 0.022 265); color:#fff; font-family:var(--ff-mono); font-size:13px; padding:11px 18px; border-radius:11px;
+  box-shadow:var(--shadow-lg); opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; display:flex; align-items:center; gap:9px;}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+.toast svg{width:15px;height:15px;color:var(--accent);}
+
+/* reveal (fail-open: only active when .js present) */
+.js .reveal{opacity:0; transform:translateY(22px); transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1);}
+.js .reveal.in{opacity:1; transform:none;}
+.js .reveal.d1{transition-delay:.08s;} .js .reveal.d2{transition-delay:.16s;} .js .reveal.d3{transition-delay:.24s;}
+
+/* ============ Responsive ============ */
+@media (max-width:960px){
+  .hero-grid{grid-template-columns:1fr; gap:40px;}
+  .prob-grid,.adopt-grid,.formula{grid-template-columns:1fr;}
+  .steps{grid-template-columns:repeat(2,1fr);}
+  .step .connector{display:none;}
+  .layers{grid-template-columns:repeat(2,1fr);}
+  .trust-grid{grid-template-columns:repeat(2,1fr);}
+  .foot-grid{grid-template-columns:1fr 1fr;}
+  .foot .brand-col{grid-column:1 / -1;}
+}
+@media (max-width:720px){
+  .nav-links{display:none;}
+  .nav-links.open{display:flex; position:absolute; top:66px; left:0; right:0; flex-direction:column; gap:2px; background:var(--surface); border-bottom:1px solid var(--line); padding:12px 24px 18px; box-shadow:var(--shadow);}
+  .nav-links.open a{padding:12px 10px;}
+  .nav-toggle{display:inline-grid; place-items:center; margin-left:auto; width:40px;height:40px; border:1px solid var(--line-strong); border-radius:10px; background:var(--surface); cursor:pointer;}
+  .nav-toggle svg{width:20px;height:20px;}
+  .nav-cta{display:none;}
+  .chan-grid,.cap-list,.faq-grid,.dl-files{grid-template-columns:1fr;}
+  .compare .crow{grid-template-columns:1fr;}
+  .compare .cell + .cell{border-left:none; border-top:1px solid var(--line);}
+  .ba-row{grid-template-columns:1fr; gap:8px; text-align:left;}
+  .ba-row .arr{transform:rotate(90deg);}
+  .mtable th,.mtable td{padding:11px 16px;}
+  .mtable .hide-sm{display:none;}
+}
+@media (max-width:460px){
+  .steps,.layers,.trust-grid,.foot-grid{grid-template-columns:1fr;}
+  .hero-cta .btn{width:100%;}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto;}
+  .js .reveal{opacity:1 !important; transform:none !important; transition:none !important;}
+  *{animation-duration:.001ms !important;}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ NAV ============ -->
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a href="#top" class="brand" aria-label="MemKit 首页">
+      <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="currentColor" stroke-width="1.6" opacity=".22"/>
+        <circle cx="16" cy="16" r="3.4" fill="var(--accent)"/>
+        <circle cx="8" cy="9" r="2.1" fill="var(--accent-strong)"/>
+        <circle cx="24" cy="9" r="2.1" fill="var(--accent-strong)"/>
+        <circle cx="8" cy="23" r="2.1" fill="var(--ink-faint)"/>
+        <circle cx="24" cy="23" r="2.1" fill="var(--ink-faint)"/>
+        <path d="M16 16 8 9M16 16 24 9M16 16 8 23M16 16 24 23" stroke="var(--accent)" stroke-width="1.3" opacity=".55"/>
+      </svg>
+      mem<span class="dot">kit</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <nav class="nav-links" id="navLinks">
+      <a href="#problem">理念</a>
+      <a href="#adopt">采用才强化</a>
+      <a href="#channels">三通道</a>
+      <a href="#caps">能力</a>
+      <a href="#compat">兼容性</a>
+      <a href="#download">下载</a>
+    </nav>
+    <a href="#download" class="btn sm nav-cta">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+      下载 v0.4.0
+    </a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">Memory Kernel · 纯本地 · 零依赖</span>
+      <h1 style="margin-top:18px">让记忆，不再<br>困在<span class="hl">单个工具</span>里</h1>
+      <p class="sub">MemKit 用 <b>一份 Markdown 事实源</b> + <b>三条可降级通道</b>，把 WorkBuddy、Claude Code、dsh 之间碎掉的记忆收敛成同一个内核。零第三方依赖，Python 3.10+ 即可运行。</p>
+      <div class="hero-cta">
+        <a href="#download" class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+          下载 v0.4.0
+        </a>
+        <a href="#adopt" class="btn ghost">看它如何工作</a>
+      </div>
+      <div class="hero-chips">
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M12 4v16"/></svg>13 个宿主</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg>52 项自检</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-4Z"/></svg>写入即脱敏</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>0 第三方依赖</span>
+      </div>
+    </div>
+
+    <div class="hero-visual reveal d1">
+      <div class="card-mock">
+        <div class="cm-top">
+          <span class="tdot a"></span><span class="tdot"></span><span class="tdot"></span>
+          <span class="cm-title">memories/pitfall/swap-reclaim-3hosts.md</span>
+        </div>
+        <div class="cm-body">
+<span class="c">---</span><br>
+<span class="k">name</span>: <span class="v">swap-reclaim-3hosts</span><br>
+<span class="k">type</span>: <span class="tag">pitfall</span> &nbsp;<span class="k">scope</span>: <span class="v">general</span><br>
+<span class="k">importance</span>: <span class="v">5</span> &nbsp;<span class="k">adopted</span>: <span class="v">3</span><br>
+<span class="k">tags</span>: [<span class="v">mongo, swap</span>]<br>
+<span class="c">---</span><br>
+<span class="c">内核默认 swappiness=60 导致频繁换页，</span><br>
+<span class="c">改 1 并每日 18:00 回收。</span>
+        </div>
+        <div class="cm-foot">
+          <span class="pill-verified"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 13 4 4L19 7"/></svg>verified</span>
+          <span class="cm-stat">采用 <b>3</b> 次</span>
+          <span class="cm-stat" style="margin-left:auto">半衰期 <b>365d</b></span>
+        </div>
+      </div>
+      <div class="diagram">
+        <div class="hosts">
+          <span class="host-node"><span class="hd"></span>WorkBuddy</span>
+          <span class="host-node"><span class="hd"></span>Claude Code</span>
+          <span class="host-node"><span class="hd"></span>dsh</span>
+        </div>
+        <div class="flow">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M2 18 C40 18 55 50 96 50" stroke="var(--accent)" stroke-width="1.4" fill="none" opacity=".5"/>
+            <path d="M2 50 C40 50 55 50 96 50" stroke="var(--accent)" stroke-width="1.4" fill="none" opacity=".5"/>
+            <path d="M2 82 C40 82 55 50 96 50" stroke="var(--accent)" stroke-width="1.4" fill="none" opacity=".5"/>
+          </svg>
+        </div>
+        <div class="src-node">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+          <span>一份<br>事实源</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PROBLEM ============ -->
+<section class="problem pad" id="problem">
+  <div class="wrap prob-grid">
+    <div class="reveal">
+      <span class="eyebrow">问题的本质</span>
+      <p class="prob-quote" style="margin-top:20px">预测缺口不是「缺一个记忆插件」，而是<span class="strike">记忆在工具之间是碎的</span>。</p>
+      <p style="margin-top:22px; color:var(--ink-soft); line-height:1.75; max-width:520px">12 个 dsh 记忆插件在 WorkBuddy 里全部加载不了；Claude Code 与 WorkBuddy 各存一份；检索命中就强化，记忆越用越歪。MemKit 把这件事收敛成：<b style="color:var(--ink)">三个工具读同一份目录，零第三方依赖。</b></p>
+    </div>
+    <div class="ba reveal d1">
+      <div class="ba-row bad">
+        <span class="from">每个工具各存一份记忆</span>
+        <span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg></span>
+        <span class="to">同一目录，MCP 双端挂载</span>
+      </div>
+      <div class="ba-row bad">
+        <span class="from">检索命中就强化权重</span>
+        <span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg></span>
+        <span class="to">只有被最终答案采用才强化</span>
+      </div>
+      <div class="ba-row good">
+        <span class="from" style="text-decoration:none">注入无预算，塞爆上下文</span>
+        <span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg></span>
+        <span class="to">常驻层 / 召回层双字节预算，硬截断</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ADOPT SPOTLIGHT ============ -->
+<section class="adopt pad" id="adopt">
+  <div class="wrap adopt-grid">
+    <div class="reveal">
+      <div class="bignum">01</div>
+      <span class="eyebrow" style="margin-top:18px">核心差异点</span>
+      <h2 style="margin-top:12px">采用，才强化</h2>
+      <p class="lead">多数记忆插件把「检索命中」当作强化信号——于是被反复检索的错记忆会自我加固，越用越歪。MemKit 反过来：<b style="color:var(--ink)">检索命中不加分，只有当这条记忆真正出现在最终答案里，才记一次 <code style="font-family:var(--ff-mono);color:var(--accent-strong)">adopted + 1</code>。</b>让真正有用的记忆自然浮上来。</p>
+      <div class="demo" id="adoptDemo">
+        <div class="demo-bar">
+          <span class="dt">// 模拟一条记忆的记忆强度</span>
+          <div class="demo-btns">
+            <button class="demo-btn" data-act="search">检索命中</button>
+            <button class="demo-btn" data-act="adopt">被答案采用</button>
+            <button class="demo-btn" data-act="reset">重置</button>
+          </div>
+        </div>
+        <div class="demo-meter">
+          <div class="mlabel"><span>权重 weight</span><span><b id="adoptCount">0</b> 次采用 · 状态 <b id="adoptStatus">candidate</b></span></div>
+          <div class="track"><div class="fill" id="adoptFill"></div></div>
+        </div>
+        <div class="demo-note" id="adoptNote">点一下「检索命中」试试——在 MemKit 里它<span class="em">不会</span>改变权重。</div>
+      </div>
+    </div>
+    <div class="compare reveal d1">
+      <div class="crow">
+        <div class="cell ch them">常规插件</div>
+        <div class="cell ch us">MemKit</div>
+      </div>
+      <div class="crow">
+        <div class="cell"><span class="lbl">检索命中</span>权重 +1，上升</div>
+        <div class="cell us"><span class="lbl">检索命中</span><b>不动</b></div>
+      </div>
+      <div class="crow">
+        <div class="cell"><span class="lbl">答案真用了</span>无区分</div>
+        <div class="cell us"><span class="lbl">答案真用了</span>权重 +1，上升</div>
+      </div>
+      <div class="crow">
+        <div class="cell"><span class="lbl">后果</span>错记忆自我加固</div>
+        <div class="cell us"><span class="lbl">后果</span>只有有用的浮上来</div>
+      </div>
+      <div class="crow">
+        <div class="cell"><span class="lbl">升 verified</span>靠人工标记</div>
+        <div class="cell us"><span class="lbl">升 verified</span>采用满 2 次自动升</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CHANNELS ============ -->
+<section class="pad" id="channels">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">分层可降级架构</span>
+      <h2>没有任何单一形态能覆盖全部平台</h2>
+      <p class="lead">所以 MemKit 不押注某一种接入方式。MCP 主、文件备、CLI 兜底——三条通道写的是<b style="color:var(--ink)">同一份目录、同一套状态机</b>。任何一条挂了，记忆本身不丢。</p>
+    </div>
+    <div class="chan-grid">
+      <div class="chan reveal">
+        <span class="badge on">已实现</span>
+        <span class="cnum">通道 ①</span>
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="4"/></svg>MCP（主）</h3>
+        <p>读 + 写 + 检索 + 采用，全能力。有 MCP 的宿主均可接入，一次实现即通用。协议层覆盖 3 个版本协商。</p>
+        <div class="meta"><span>7 个工具</span><span>读写检索</span><span>stdio</span></div>
+      </div>
+      <div class="chan reveal d1">
+        <span class="badge on">已实现</span>
+        <span class="cnum">通道 ②</span>
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>文件（备）</h3>
+        <p>只读注入块 + 事实源直读，100% 通用——有文件系统即可。以标记块并入 <code style="font-family:var(--ff-mono)">AGENTS.md</code>，保留人工内容，幂等可刷新。</p>
+        <div class="meta"><span>零协议接入</span><span>只读</span><span>100% 可用</span></div>
+      </div>
+      <div class="chan reveal d2">
+        <span class="badge on">已实现</span>
+        <span class="cnum">通道 ③</span>
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 17 6-6-6-6M12 19h8"/></svg>CLI（兜底）</h3>
+        <p>与 MCP 等价的全部能力，100% 通用——能执行进程即可。14 个子命令覆盖增删查改、注入、体检、导出。</p>
+        <div class="meta"><span>全能力</span><span>可脚本化</span><span>100% 可用</span></div>
+      </div>
+      <div class="chan no reveal d3">
+        <span class="badge off">明确不做</span>
+        <span class="cnum">通道 ④</span>
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 4 16 16M20 4 4 20"/></svg>插件（增强）</h3>
+        <p>插件写得越深，越出不了自家生态。这是刻意的取舍：把深度让给协议与格式，不做单宿主深度集成。</p>
+        <div class="meta"><span>仅单宿主</span><span>迁移成本高</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CAPABILITIES ============ -->
+<section class="caps pad" id="caps">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">能力矩阵</span>
+      <h2>把特性翻译成你能拿到的结果</h2>
+    </div>
+    <div class="cap-list reveal">
+      <div class="cap-item">
+        <div class="ci-top"><span class="ci-no">01</span><h4>双运行档，省钱也能跑</h4></div>
+        <p><code>local</code> 档零 LLM、token 成本为 0，纯公式打分；<code>llm</code> 档才开抽取增强。打分两档完全相同——内核不含任何 LLM 调用代码。</p>
+      </div>
+      <div class="cap-item">
+        <div class="ci-top"><span class="ci-no">02</span><h4>可解释检索，无向量</h4></div>
+        <p>BM25 + IDF 加权覆盖度 × 半衰期衰减 × 重要度 × 采用 × 置顶 × 状态，末端 MMR 去冗余。每一步都能讲清为什么排在这里。</p>
+      </div>
+      <div class="cap-item">
+        <div class="ci-top"><span class="ci-no">03</span><h4>写入单点过守卫</h4></div>
+        <p>所有写入共用一条路径：自动脱敏 + 判重合并（相似度 ≥0.85）+ 冲突则旧条 <code>superseded</code> 并互链。只写你同意的内容。</p>
+      </div>
+      <div class="cap-item">
+        <div class="ci-top"><span class="ci-no">04</span><h4>双预算注入，不塞爆上下文</h4></div>
+        <p>常驻层 ≤2048 B（pinned/rule/profile），召回层 ≤4096 B，按 UTF-8 字节原子截断，绝不切出半个汉字。</p>
+      </div>
+      <div class="cap-item">
+        <div class="ci-top"><span class="ci-no">05</span><h4>纯 Markdown，永不私有</h4></div>
+        <p>一记忆一文件 + frontmatter，照搬 Claude Code auto memory 格式。VS Code 能翻、grep 能搜、git 能同步、Obsidian 能打开。</p>
+      </div>
+      <div class="cap-item">
+        <div class="ci-top"><span class="ci-no">06</span><h4>派生索引，删了自动重建</h4></div>
+        <p>SQLite FTS5 索引是派生缓存，<code>.index/</code> 可删可重建。事实源没有私有格式，记忆库永远能被别的工具接手。</p>
+      </div>
+    </div>
+
+    <!-- memory types -->
+    <div class="mtypes reveal">
+      <div class="mtypes-head">
+        <h3>七类记忆 × scope 分区</h3>
+        <span class="mh-note">type 回答「什么抽象层」 · scope 回答「属于哪个域」 · 两者正交</span>
+      </div>
+      <table class="mtable">
+        <thead><tr><th>type</th><th class="hide-sm">放什么</th><th>半衰期</th><th class="hide-sm">典型来源</th></tr></thead>
+        <tbody>
+          <tr><td class="type">fact</td><td class="desc hide-sm">环境事实、参数、路径</td><td class="half">90 天</td><td class="desc hide-sm">排查时确认的客观事实</td></tr>
+          <tr><td class="type">decision</td><td class="desc hide-sm">决策与理由、被否方案</td><td class="half">730 天</td><td class="desc hide-sm">架构选型、方案评审</td></tr>
+          <tr><td class="type">pitfall</td><td class="desc hide-sm">现象 → 根因 → 修复</td><td class="half">365 天</td><td class="desc hide-sm">踩坑</td></tr>
+          <tr><td class="type">scene</td><td class="desc hide-sm">同一件事多条事实合并</td><td class="half">120 天</td><td class="desc hide-sm">事件复盘</td></tr>
+          <tr><td class="type">profile</td><td class="desc hide-sm">偏好、输出规范、画像</td><td class="half">3650 天</td><td class="desc hide-sm">长期偏好</td></tr>
+          <tr><td class="type">rule</td><td class="desc hide-sm">行为准则，可导出到 rules/</td><td class="half">3650 天</td><td class="desc hide-sm">升格后的纪律</td></tr>
+          <tr><td class="type">topic</td><td class="desc hide-sm">进行中的话题，带目标句</td><td class="half">30 天</td><td class="desc hide-sm">未完成事项</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- scoring formula -->
+    <div class="formula reveal">
+      <div class="code-block">
+        <div class="cb-top"><i></i><i></i><i></i></div>
+<pre><span class="cm"># 检索打分 · 可解释 · 无向量</span>
+<span class="nm">rel</span>   <span class="op">=</span> 0.55 × <span class="fn">norm</span>(BM25) <span class="op">+</span> 0.45 × <span class="fn">idf</span>(查询词覆盖度)
+<span class="nm">decay</span> <span class="op">=</span> 0.5 ^ (距上次采用天数 <span class="op">/</span> 该类型半衰期)
+<span class="nm">score</span> <span class="op">=</span> rel × decay × <span class="fn">w_importance</span> × <span class="fn">w_adopted</span> × <span class="fn">w_pinned</span> × <span class="fn">w_status</span>
+<span class="nm">final</span> <span class="op">=</span> <span class="fn">MMR</span>(top_k, λ=0.75)  <span class="cm"># bigram 相似度替代向量</span></pre>
+      </div>
+      <div class="formula-note">
+        <h4>为什么这样设计</h4>
+        <div class="fn-item"><span class="fi">1</span><span><b>BM25 必须归一化</b>——FTS5 返回负值且随语料漂移，不归一会让排序退化为纯元数据权重（已留回归测试）。</span></div>
+        <div class="fn-item"><span class="fi">2</span><span><b>IDF 抬升运维术语</b>——CJK bigram 让通用词重复命中，独有术语必须能被拉起来。</span></div>
+        <div class="fn-item"><span class="fi">3</span><span><b>采用才强化</b>——检索命中不加分，避免错记忆自我加固。</span></div>
+        <div class="fn-item"><span class="fi">4</span><span><b>MMR 去冗余</b>——无 embedding 也能避免 top-k 全是同一件事的复述。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOW IT WORKS ============ -->
+<section class="pad" id="how">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">四步接入</span>
+      <h2>从下载到记忆可用</h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <svg class="connector" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg>
+        <h4>下载校验</h4>
+        <p>取分发包，先验 SHA256 完整性。</p>
+        <div class="scmd">sha256sum -c SHA256SUMS</div>
+      </div>
+      <div class="step reveal d1">
+        <svg class="connector" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg>
+        <h4>幂等安装</h4>
+        <p>六步安装，不覆盖已有记忆，自带 52 项自检。</p>
+        <div class="scmd">bash install.sh</div>
+      </div>
+      <div class="step reveal d2">
+        <svg class="connector" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg>
+        <h4>接入宿主</h4>
+        <p>默认 dry-run，加 --apply 才落盘并自动备份。</p>
+        <div class="scmd">connect.py install workbuddy</div>
+      </div>
+      <div class="step reveal d3">
+        <h4>写与查</h4>
+        <p>写一条、查回来、出注入块，三条命令跑通。</p>
+        <div class="scmd">memkit.py search "swap 回收"</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ COMPATIBILITY ============ -->
+<section class="compat pad" id="compat">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">通用兼容</span>
+      <h2>13 个 AI 工具宿主，配置生成器内置</h2>
+      <p class="lead">差异不在协议，全在配置文件位置与键名。<code style="font-family:var(--ff-mono);color:var(--accent-strong)">connect.py</code> 已内置逐宿主的形状差异处理。</p>
+    </div>
+    <div class="hosts reveal">
+      <span class="host"><span class="hi">CC</span>Claude Code<span class="hs"></span></span>
+      <span class="host"><span class="hi">CD</span>Claude Desktop<span class="hs"></span></span>
+      <span class="host"><span class="hi">CX</span>Codex CLI<span class="hs"></span></span>
+      <span class="host"><span class="hi">CU</span>Cursor<span class="hs"></span></span>
+      <span class="host"><span class="hi">VS</span>VS Code<span class="hs"></span></span>
+      <span class="host"><span class="hi">WU</span>Windsurf<span class="hs"></span></span>
+      <span class="host"><span class="hi">CL</span>Cline<span class="hs"></span></span>
+      <span class="host"><span class="hi">CN</span>Continue<span class="hs"></span></span>
+      <span class="host"><span class="hi">GE</span>Gemini CLI<span class="hs"></span></span>
+      <span class="host"><span class="hi">QW</span>Qwen Code<span class="hs"></span></span>
+      <span class="host"><span class="hi">OC</span>OpenCode<span class="hs"></span></span>
+      <span class="host"><span class="hi">WB</span>WorkBuddy<span class="hs"></span></span>
+      <span class="host"><span class="hi">DS</span>DSH<span class="hs"></span></span>
+    </div>
+    <div class="layers reveal">
+      <div class="layer">
+        <div class="lv"><span class="dot" style="background:var(--ok)"></span>协议层</div>
+        <p>MCP JSON-RPC 2.0 over stdio，3 版本协商 + 通知不回应 + 错误隔离。</p>
+        <span class="tag v">实跑验证</span>
+      </div>
+      <div class="layer">
+        <div class="lv"><span class="dot" style="background:var(--amber)"></span>宿主层</div>
+        <p>13 个工具配置位置与键名差异，connect.py 已内置。</p>
+        <span class="tag p">代码已实现</span>
+      </div>
+      <div class="layer">
+        <div class="lv"><span class="dot" style="background:var(--amber)"></span>功能层</div>
+        <p>模型是否真会调，取决于宿主工具调用能力与信任。</p>
+        <span class="tag p">双端概念验证</span>
+      </div>
+      <div class="layer">
+        <div class="lv"><span class="dot" style="background:var(--ok)"></span>格式层</div>
+        <p>纯 Markdown + frontmatter，任何文本工具可读。</p>
+        <span class="tag v">实跑验证</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ENGINEERING TRUST ============ -->
+<section class="pad" id="trust">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">工程质量</span>
+      <h2>严谨不是口号，是断言</h2>
+      <p class="lead">技术产品最该警惕「静默失效」。MemKit 用故障注入证明每条断言真的会失败。</p>
+    </div>
+    <div class="trust-grid">
+      <div class="trust reveal"><div class="tnum">52<span class="u"> 项</span></div><div class="tlab">内置自检</div><div class="tdesc">覆盖写入、脱敏、检索、判重、采用、MMR、MCP 全链路。</div></div>
+      <div class="trust reveal d1"><div class="tnum">7<span class="u"> 组</span></div><div class="tlab">故障注入对照</div><div class="tdesc">故意改坏源码，验证对应断言必须 FAIL，防自证循环。</div></div>
+      <div class="trust reveal d2"><div class="tnum">0</div><div class="tlab">第三方依赖</div><div class="tdesc">纯标准库 + SQLite FTS5，无平台特定代码。</div></div>
+      <div class="trust reveal d3"><div class="tnum">3<span class="u"> 平台</span></div><div class="tlab">全平台运行</div><div class="tdesc">Windows / Linux / macOS，Python 3.10+ 即可。</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DOWNLOAD ============ -->
+<section class="download pad" id="download">
+  <div class="wrap">
+    <div class="sec-head reveal" style="text-align:center; margin-inline:auto;">
+      <span class="eyebrow" style="justify-content:center">获取 MemKit</span>
+      <h2 style="margin-top:16px">下载 v0.4.0 分发包</h2>
+      <p class="lead" style="margin-inline:auto">解压即装，幂等不覆盖已有记忆。安装脚本会跑完 52 项自检才放行。</p>
+    </div>
+    <div class="dl-card reveal">
+      <div class="dl-head">
+        <div class="ver"><span class="v">MemKit 0.4.0</span><span class="lic">MIT License</span></div>
+        <div class="req">前置：<b>Python ≥ 3.10</b> · <b>SQLite FTS5</b> · 无第三方依赖</div>
+      </div>
+      <div class="dl-body">
+        <div class="dl-files">
+          <div class="dl-file">
+            <div class="df-top"><span class="fmt">.zip</span><span class="size">跨平台</span></div>
+            <div class="fname">memkit-0.4.0.zip</div>
+            <div class="sha">
+              <div class="sh-label">SHA-256</div>
+              <button class="sh-copy" data-copy="09679f4794ade67dd27320aa2ac88c3f278d2bf835794b525a0d0508ec49cfc9">
+                <code>09679f47…ec49cfc9</code>
+                <svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              </button>
+            </div>
+            <a href="dist/memkit-0.4.0.zip" download style="display:block; margin-top:16px;">
+              <span class="btn sm" style="width:100%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>下载 zip</span>
+            </a>
+          </div>
+          <div class="dl-file">
+            <div class="df-top"><span class="fmt">.tar.gz</span><span class="size">Linux / macOS</span></div>
+            <div class="fname">memkit-0.4.0.tar.gz</div>
+            <div class="sha">
+              <div class="sh-label">SHA-256</div>
+              <button class="sh-copy" data-copy="43e5c1ffa08764bb370cf29393517b73725f428b3582947411d5ea879b2e888c">
+                <code>43e5c1ff…9b2e888c</code>
+                <svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              </button>
+            </div>
+            <a href="dist/memkit-0.4.0.tar.gz" download style="display:block; margin-top:16px;">
+              <span class="btn sm ghost" style="width:100%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>下载 tar.gz</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="dl-install">
+          <button class="copy-all" data-copy-multiline="sha256sum -c SHA256SUMS
+tar xzf memkit-0.4.0.tar.gz && cd memkit-0.4.0
+MEMKIT_ROOT=~/.memkit bash install.sh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            复制
+          </button>
+          <div class="di-label">快速安装</div>
+<pre><span class="cm"># 1) 校验完整性（Linux/macOS）</span>
+<span class="pr">$</span> sha256sum -c SHA256SUMS
+
+<span class="cm"># 2) 解包安装（幂等，不覆盖已有记忆）</span>
+<span class="pr">$</span> tar xzf memkit-0.4.0.tar.gz && cd memkit-0.4.0
+<span class="pr">$</span> MEMKIT_ROOT=~/.memkit bash install.sh</pre>
+        </div>
+      </div>
+      <div class="dl-foot">
+        <span class="note">Windows 用户：路径请用正斜杠，例 <code style="font-family:var(--ff-mono);color:var(--accent-strong)">MEMKIT_ROOT="C:/Users/you/.memkit"</code></span>
+        <a href="#how" class="btn sm ghost">查看接入指南</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="pad" id="faq">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">常见疑问</span>
+      <h2>接入前你可能想问</h2>
+    </div>
+    <div class="faq-grid">
+      <div class="reveal">
+        <details class="faq" open>
+          <summary><span class="qmark">Q</span>它和记忆插件有什么区别？<span class="plus"></span></summary>
+          <div class="ans">插件写得越深越出不了自家生态——12 个 dsh 插件在 WorkBuddy 全部加载不了就是实证。MemKit 把深度让给协议与格式：MCP 是 WorkBuddy / Claude Code / DSH 共同支持的唯一扩展面，记忆本身是纯 Markdown，任何工具可读。</div>
+        </details>
+        <details class="faq">
+          <summary><span class="qmark">Q</span>为什么要「采用才强化」？<span class="plus"></span></summary>
+          <div class="ans">常规做法检索命中就加分，被反复检索的错记忆会自我加固，越用越歪。MemKit 只在记忆真正进入最终答案时才 <code>adopted + 1</code>，让有用的记忆自然浮上来。这是打分模型的核心差异点。</div>
+        </details>
+        <details class="faq">
+          <summary><span class="qmark">Q</span>需要联网或额外花钱吗？<span class="plus"></span></summary>
+          <div class="ans">默认 <code>mode: local</code> 零 LLM、token 成本为 0，纯公式打分可跑全部功能。内核不含任何 LLM 调用代码——LLM 路由/计费留在宿主侧，避免第二个真源。</div>
+        </details>
+      </div>
+      <div class="reveal d1">
+        <details class="faq">
+          <summary><span class="qmark">Q</span>支持哪些 AI 工具？<span class="plus"></span></summary>
+          <div class="ans">connect.py 内置 13 个宿主的配置生成：Claude Code / Desktop、Codex、Cursor、VS Code、Windsurf、Cline、Continue、Gemini、Qwen、OpenCode、WorkBuddy、DSH。不支持 MCP 的宿主走文件通道，零协议接入。</div>
+        </details>
+        <details class="faq">
+          <summary><span class="qmark">Q</span>记忆安全吗？会不会泄漏凭据？<span class="plus"></span></summary>
+          <div class="ans">所有写入路径单点过脱敏守卫（CLI / ingest / MCP 共用同一函数），<code>redact</code> 默认开启且不建议关闭。审计日志不记正文与查询原文。纯本地存储，无云端上传。</div>
+        </details>
+        <details class="faq">
+          <summary><span class="qmark">Q</span>为什么不做向量检索？<span class="plus"></span></summary>
+          <div class="ans">换零原生依赖。语义近似靠 bigram + IDF 实现，MMR 用 bigram Jaccard 替代向量。要语义可自己在上层加 embedding，内核不内置——这是明确的设计边界。</div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FINAL CTA ============ -->
+<section class="final pad">
+  <div class="wrap">
+    <h2>一份事实源，三个工具共享</h2>
+    <p>把碎掉的记忆收敛成同一个内核。零第三方依赖，Python 3.10+ 即可运行。</p>
+    <a href="#download" class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+      下载 MemKit v0.4.0
+    </a>
+    <div class="fmeta">MIT · 零依赖 · 52 项自检 · Windows / Linux / macOS</div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div class="brand-col">
+      <a href="#top" class="brand">
+        <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="currentColor" stroke-width="1.6" opacity=".22"/>
+          <circle cx="16" cy="16" r="3.4" fill="var(--accent)"/>
+          <circle cx="8" cy="9" r="2.1" fill="var(--accent-strong)"/>
+          <circle cx="24" cy="9" r="2.1" fill="var(--accent-strong)"/>
+          <circle cx="8" cy="23" r="2.1" fill="var(--ink-faint)"/>
+          <circle cx="24" cy="23" r="2.1" fill="var(--ink-faint)"/>
+          <path d="M16 16 8 9M16 16 24 9M16 16 8 23M16 16 24 23" stroke="var(--accent)" stroke-width="1.3" opacity=".55"/>
+        </svg>
+        mem<span class="dot">kit</span>
+      </a>
+      <p class="fdesc">跨 harness 记忆内核。一份 Markdown 事实源 + 三条可降级通道，纯本地 / LLM 增强双档。</p>
+    </div>
+    <div>
+      <h5>产品</h5>
+      <ul>
+        <li><a href="#problem">设计理念</a></li>
+        <li><a href="#adopt">采用才强化</a></li>
+        <li><a href="#channels">三通道架构</a></li>
+        <li><a href="#caps">能力矩阵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h5>资源</h5>
+      <ul>
+        <li><a href="README.md">README</a></li>
+        <li><a href="docs/usage.md">使用手册</a></li>
+        <li><a href="docs/compat.md">兼容性说明</a></li>
+        <li><a href="docs/troubleshooting.md">排障手册</a></li>
+      </ul>
+    </div>
+    <div>
+      <h5>获取</h5>
+      <ul>
+        <li><a href="dist/memkit-0.4.0.zip" download>下载 zip</a></li>
+        <li><a href="dist/memkit-0.4.0.tar.gz" download>下载 tar.gz</a></li>
+        <li><a href="CHANGELOG.md">更新日志</a></li>
+        <li><a href="LICENSE">MIT 协议</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap foot-bottom">
+    <span>© 2026 MemKit · v0.4.0</span>
+    <div class="fb-r">
+      <span>零第三方依赖</span>
+      <span>Python 3.10+</span>
+      <span>需 SQLite FTS5</span>
+      <span>MIT</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 13 4 4L19 7"/></svg>
+  <span id="toastMsg">已复制</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // sticky header state
+  var nav = document.getElementById('nav');
+  var onScroll = function(){ nav.classList.toggle('scrolled', window.scrollY > 8); };
+  onScroll(); window.addEventListener('scroll', onScroll, {passive:true});
+
+  // mobile menu
+  var toggle = document.getElementById('navToggle');
+  var links = document.getElementById('navLinks');
+  toggle.addEventListener('click', function(){
+    var open = links.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  links.addEventListener('click', function(e){
+    if(e.target.tagName === 'A'){ links.classList.remove('open'); toggle.setAttribute('aria-expanded','false'); }
+  });
+
+  // reveal on scroll (fail-open: without JS content stays visible)
+  var reveals = document.querySelectorAll('.reveal');
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, {threshold:0.12, rootMargin:'0px 0px -8% 0px'});
+    reveals.forEach(function(el){ io.observe(el); });
+  } else {
+    reveals.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  // copy to clipboard + toast
+  var toast = document.getElementById('toast');
+  var toastMsg = document.getElementById('toastMsg');
+  var toastTimer;
+  function showToast(msg){
+    toastMsg.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 1900);
+  }
+  function copyText(text, okMsg){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ showToast(okMsg); }).catch(function(){ fallbackCopy(text, okMsg); });
+    } else { fallbackCopy(text, okMsg); }
+  }
+  function fallbackCopy(text, okMsg){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast(okMsg); } catch(e){ showToast('复制失败，请手动选择'); }
+    document.body.removeChild(ta);
+  }
+  document.querySelectorAll('[data-copy]').forEach(function(btn){
+    btn.addEventListener('click', function(){ copyText(btn.getAttribute('data-copy'), 'SHA-256 已复制'); });
+  });
+  document.querySelectorAll('[data-copy-multiline]').forEach(function(btn){
+    btn.addEventListener('click', function(){ copyText(btn.getAttribute('data-copy-multiline'), '安装命令已复制'); });
+  });
+
+  // adopt demo
+  var state = { adopted: 0 };
+  var fill = document.getElementById('adoptFill');
+  var countEl = document.getElementById('adoptCount');
+  var statusEl = document.getElementById('adoptStatus');
+  var noteEl = document.getElementById('adoptNote');
+  function render(){
+    var w = Math.min(100, 20 + state.adopted * 27);
+    fill.style.width = w + '%';
+    countEl.textContent = state.adopted;
+    statusEl.textContent = state.adopted >= 2 ? 'verified' : 'candidate';
+    statusEl.style.color = state.adopted >= 2 ? 'var(--ok)' : 'var(--ink)';
+  }
+  var demo = document.getElementById('adoptDemo');
+  if(demo){
+    demo.querySelectorAll('.demo-btn').forEach(function(b){
+      b.addEventListener('click', function(){
+        var act = b.getAttribute('data-act');
+        if(act === 'search'){
+          noteEl.innerHTML = '检索命中了——但 MemKit <span class="em">不加分</span>。权重纹丝不动，错记忆无法靠被反复检索自我加固。';
+        } else if(act === 'adopt'){
+          state.adopted++; render();
+          noteEl.innerHTML = state.adopted >= 2
+            ? '已采用 ' + state.adopted + ' 次，自动升为 <span class="em">verified</span>——真正有用的记忆浮上来了。'
+            : '这条记忆被最终答案采用，<span class="em">adopted + 1</span>，权重上升。';
+        } else {
+          state.adopted = 0; render();
+          noteEl.innerHTML = '已重置。点「检索命中」试试——它<span class="em">不会</span>改变权重。';
+        }
+      });
+    });
+    render();
+  }
+})();
+</script>
+</body>
+</html>

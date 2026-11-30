@@ -1,0 +1,18 @@
+{
+  "mode": "local",
+  "core_budget_bytes": 2048,
+  "recall_budget_bytes": 4096,
+  "recall_top_k": 5,
+  "mmr_lambda": 0.75,
+  "dup_threshold": 0.85,
+  "export_min_adopt": 3,
+  "redact": true,
+  "_comment": {
+    "mode": "local = 零 LLM（只接受显式写入，纯公式打分）；llm = 允许宿主 agent 通过 ingest 提议候选，内核仍只做校验/去重/冲突/脱敏",
+    "core_budget_bytes": "常驻层（pinned + rule + profile）字节预算，进 system prompt",
+    "recall_budget_bytes": "召回层字节预算，按 query 注入",
+    "mmr_lambda": "1.0 纯相关度；越小冗余惩罚越重",
+    "dup_threshold": "bigram Jaccard 判重阈值，达到即合并而非新建",
+    "export_min_adopt": "被最终答案采用多少次可导出为规则草案"
+  }
+}
