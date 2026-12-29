@@ -191,6 +191,7 @@ jobs:
       - name: Build cross-platform source archives via build.py (GitHub hosted runner)
         shell: pwsh
         env:
+          PYTHONUTF8: '1'
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
