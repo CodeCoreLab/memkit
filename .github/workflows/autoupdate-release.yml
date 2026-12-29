@@ -159,22 +159,21 @@ jobs:
           Pop-Location
           Write-Host "PACKAGING PASS isDryRun=$isDryRun"
 
-            - name: Verify launcher alias pass-through and installer smoke
-              shell: pwsh
-              run: |
-                $v = (Get-Content release-out/update.json -Raw | ConvertFrom-Json).version
-                $dest = Join-Path $env:RUNNER_TEMP 'install-smoke'
-                $p = Start-Process (Join-Path $PWD "release-out/memkit-$v-setup.exe") -ArgumentList "/S","/D=$dest" -Wait -PassThru -WindowStyle Hidden
-                if ($p.ExitCode -ne 0) { throw "silent install rc=$($p.ExitCode)" }
-                foreach ($f in @('StarCodeDevUpdater.exe', 'memkit.exe', 'memkit-app.exe', 'update-config.json')) {
-                  if (-not (Test-Path (Join-Path $dest $f))) { throw "installed missing $f" }
-                }
-                $env:MEMKIT_ROOT = Join-Path $env:RUNNER_TEMP 'memkit-alias-smoke'
-                $msgs = @('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}') -join "`n"
-                $out = $msgs | & (Join-Path $dest 'memkit.exe') --root $env:MEMKIT_ROOT mcp
-                if (($out -join "`n") -notmatch '"protocolVersion"') { throw 'aliased memkit.exe pass-through failed' }
-                Write-Host 'MEMKIT INSTALL + ALIAS PASS'
-
+      - name: Verify launcher alias pass-through and installer smoke
+        shell: pwsh
+        run: |
+          $v = (Get-Content release-out/update.json -Raw | ConvertFrom-Json).version
+          $dest = Join-Path $env:RUNNER_TEMP 'install-smoke'
+          $p = Start-Process (Join-Path $PWD "release-out/memkit-$v-setup.exe") -ArgumentList "/S","/D=$dest" -Wait -PassThru -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) { throw "silent install rc=$($p.ExitCode)" }
+          foreach ($f in @('StarCodeDevUpdater.exe', 'memkit.exe', 'memkit-app.exe', 'update-config.json')) {
+            if (-not (Test-Path (Join-Path $dest $f))) { throw "installed missing $f" }
+          }
+          $env:MEMKIT_ROOT = Join-Path $env:RUNNER_TEMP 'memkit-alias-smoke'
+          $msgs = @('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}') -join "`n"
+          $out = $msgs | & (Join-Path $dest 'memkit.exe') --root $env:MEMKIT_ROOT mcp
+          if (($out -join "`n") -notmatch '"protocolVersion"') { throw 'aliased memkit.exe pass-through failed' }
+          Write-Host 'MEMKIT INSTALL + ALIAS PASS'
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
