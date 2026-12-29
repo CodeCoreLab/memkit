@@ -39,7 +39,7 @@ from typing import Any
 
 # ---------------------------------------------------------------- 常量与默认值
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 MEM_TYPES = ("fact", "decision", "pitfall", "scene", "profile", "rule", "topic")
 STATUSES = ("candidate", "verified", "disputed", "superseded")
 
