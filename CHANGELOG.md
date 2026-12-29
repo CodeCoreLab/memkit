@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号语义化。
 
+## [0.4.1] - 2026-12-29
+
+### 新增
+- 新增星码台签名自动更新安装包与 GitHub 托管编译流程（`autoupdate-release.yml`）
+- 发行包含托盘更新器 `StarCodeDevUpdater.exe` 与命令行/MCP 透传入口 `memkit.exe`（无参数启动托盘更新，带参数直通 `memkit-app.exe`）
+
+### 安全
+- 更新清单采用 Ed25519 签名 + SHA-256 校验，私钥仅存于 GitHub Secrets
+
 ## [0.4.0] — 2026-11-30
 
 全面排查重构：**所有记忆内容变更自动触发刷新，彻底移除对手动刷新的依赖**；修复 5 个正确性缺陷、2 个一致性缺口，补删除通道，自检 38 → 52 项（故障注入 4 → 7 组）。
