@@ -1255,6 +1255,7 @@ def selftest() -> int:
             st5.save(Memory(name="o-first", description="首条", body="A", type="rule",
                             importance=5, status="verified", pinned=True))
             (Path(td) / "static-off" / "INJECT.md").write_text(st5.brief_static(), encoding="utf-8")
+            time.sleep(0.05)  # 文件系统 mtime 精度屏障（NTFS 可达 15ms；防止两次写同 mtime 使 stale 判定失效）
             st5.save(Memory(name="o-second", description="不刷新", body="B", type="rule",
                             importance=5, status="verified", pinned=True))
             stale = "o-second" not in (Path(td) / "static-off" / "INJECT.md").read_text(encoding="utf-8")
