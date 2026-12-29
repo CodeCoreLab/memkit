@@ -188,6 +188,21 @@ jobs:
           $proc.WaitForExit(30000) | Out-Null
           if ($captured -notmatch '"protocolVersion"') { throw "aliased memkit.exe pass-through failed rc=$($proc.ExitCode) out=$captured err=$errText" }
           Write-Host 'MEMKIT INSTALL + ALIAS PASS'
+      - name: Build cross-platform source archives via build.py (GitHub hosted runner)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python build.py
+          if ($LASTEXITCODE -ne 0) { throw 'build.py failed' }
+          foreach ($ext in @('zip', 'tar.gz')) {
+            $src = "dist/memkit-$env:VERSION.$ext"
+            if (-not (Test-Path $src)) { throw "missing $src" }
+            Copy-Item $src -Destination release-out/ -Force
+          }
+          Get-ChildItem release-out | Select-Object Name, Length
+
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -195,6 +210,8 @@ jobs:
           path: |
             release-out/*-setup.exe
             release-out/*-win-x64.zip
+            release-out/memkit-*.zip
+            release-out/memkit-*.tar.gz
             release-out/update.json
             release-out/update.json.sig
             release-out/SHA256SUMS.txt
@@ -217,5 +234,5 @@ jobs:
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --target "${{ github.sha }}" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "星码台自动更新版本 $VERSION" --latest
           fi
-          gh release upload "$TAG" "memkit-$VERSION-setup.exe" "memkit-$VERSION-win-x64.zip" update.json update.json.sig SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "memkit-$VERSION-setup.exe" "memkit-$VERSION-win-x64.zip" "memkit-$VERSION.zip" "memkit-$VERSION.tar.gz" update.json update.json.sig SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
           echo "Published release $TAG"
